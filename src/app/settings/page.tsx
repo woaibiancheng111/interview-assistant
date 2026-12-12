@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTheme } from "next-themes"
 import {
   Settings,
@@ -55,7 +55,9 @@ import { useInterviewStore } from "@/lib/store/interview-store"
 import { useJobStore } from "@/lib/store/job-store"
 import { useResumeStore } from "@/lib/store/resume-store"
 import { useSettingsStore } from "@/lib/store/settings-store"
-import { serializeDataBackup, importDataBackup, MAX_BACKUP_BYTES } from "@/lib/store/data-backup"
+import { serializeDataBackup, importDataBackup } from "@/lib/store/data-backup"
+import { useAuthStore } from "@/lib/store/auth-store"
+import { createBackupFileImporter } from "@/lib/services/backup-file-import"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
 function SettingSection({
@@ -99,6 +101,25 @@ export default function SettingsPage() {
   const [dailyReminder, setDailyReminder] = useState(true)
   const [autoSave, setAutoSave] = useState(true)
   const { aiSettings, setDashscopeModel, resetAISettings } = useSettingsStore()
+  const backupImporter = useRef<ReturnType<typeof createBackupFileImporter> | null>(null)
+
+  useEffect(() => {
+    const importer = createBackupFileImporter({
+      getOwner: () => {
+        const auth = useAuthStore.getState()
+        return auth.isLoggedIn && auth.user ? `account:${auth.user.id}` : "guest"
+      },
+      subscribeOwner: onChange => useAuthStore.subscribe(onChange),
+      importBackup: importDataBackup,
+      onSuccess: () => alert("数据导入成功！"),
+      onError: message => alert(`导入失败：${message}`),
+    })
+    backupImporter.current = importer
+    return () => {
+      importer.dispose()
+      backupImporter.current = null
+    }
+  }, [])
 
   const resetQuestionStore = useQuestionStore((s) => s.resetFilters)
   const resetInterviewStore = useInterviewStore((s) => s.resetInterview)
@@ -138,22 +159,7 @@ export default function SettingsPage() {
     const file = e.target.files?.[0]
     if (!file) return
     e.target.value = ""
-    if (file.size > MAX_BACKUP_BYTES) {
-      alert("导入失败，备份文件不能超过 10 MiB")
-      return
-    }
-
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      try {
-        importDataBackup(event.target?.result as string)
-        alert("数据导入成功！")
-      } catch (error) {
-        alert(`导入失败：${error instanceof Error ? error.message : "文件格式不正确"}`)
-      }
-    }
-    reader.onerror = () => alert("导入失败，无法读取文件")
-    reader.readAsText(file)
+    backupImporter.current?.read(file)
   }
 
   return (
