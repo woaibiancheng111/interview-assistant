@@ -43,12 +43,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import { useHydration } from "@/hooks/use-hydration"
 import { useAuthStore } from "@/lib/store/auth-store"
-import { useQuestionStore } from "@/lib/store/question-store"
-import { useJobStore } from "@/lib/store/job-store"
-import { syncService } from "@/lib/store/sync-service"
+import { useDataSync } from "@/hooks/use-data-sync"
 
 const navItems = [
   { title: "仪表盘", href: "/", icon: LayoutDashboard },
@@ -219,51 +217,6 @@ function UserMenu() {
       </DropdownMenuContent>
     </DropdownMenu>
   )
-}
-
-function useDataSync() {
-  const { isLoggedIn } = useAuthStore()
-  const [isSyncing, setIsSyncing] = useState(false)
-
-  useEffect(() => {
-    if (!isLoggedIn) return
-
-    const syncData = async () => {
-      setIsSyncing(true)
-      try {
-        const [answerRecords, favorites, jobs, interviews] = await Promise.all([
-          syncService.syncAnswerRecordsFromApi(),
-          syncService.syncFavoritesFromApi(),
-          syncService.syncJobsFromApi(),
-          syncService.syncInterviewsFromApi(),
-        ])
-
-        const { setAnswerRecords, setFavorites } = useQuestionStore.getState()
-        const { setJobList, setInterviewRecords } = useJobStore.getState()
-
-        if (Object.keys(answerRecords).length > 0) {
-          setAnswerRecords(answerRecords)
-        }
-        if (favorites.size > 0) {
-          setFavorites(favorites)
-        }
-        if (jobs.length > 0) {
-          setJobList(jobs)
-        }
-        if (interviews.length > 0) {
-          setInterviewRecords(interviews)
-        }
-      } catch (error) {
-        console.error("Data sync failed:", error)
-      } finally {
-        setIsSyncing(false)
-      }
-    }
-
-    syncData()
-  }, [isLoggedIn])
-
-  return { isSyncing }
 }
 
 function TopBar() {

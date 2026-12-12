@@ -369,7 +369,8 @@ export const useInterviewStore = create<InterviewStore>()(
     // 模拟面试官回复延迟
     setTimeout(() => {
       const currentState = get();
-      if (currentState.status !== "in-progress") return;
+      if (currentState.status !== "in-progress" || currentState.questions !== state.questions ||
+          currentState.currentQuestionIndex !== state.currentQuestionIndex) return;
 
       let interviewerReply: string;
 
@@ -426,6 +427,9 @@ export const useInterviewStore = create<InterviewStore>()(
 
     // 模拟面试官提问延迟
     setTimeout(() => {
+      const currentState = get();
+      if (currentState.status !== "in-progress" || currentState.questions !== state.questions ||
+          currentState.currentQuestionIndex !== nextIndex) return;
       set((s) => ({
         messages: [
           ...s.messages,

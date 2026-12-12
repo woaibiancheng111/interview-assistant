@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTheme } from "next-themes"
 import {
   Settings,
@@ -55,6 +55,9 @@ import { useInterviewStore } from "@/lib/store/interview-store"
 import { useJobStore } from "@/lib/store/job-store"
 import { useResumeStore } from "@/lib/store/resume-store"
 import { useSettingsStore } from "@/lib/store/settings-store"
+import { serializeDataBackup, importDataBackup } from "@/lib/store/data-backup"
+import { useAuthStore } from "@/lib/store/auth-store"
+import { createBackupFileImporter } from "@/lib/services/backup-file-import"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
 function SettingSection({
@@ -98,6 +101,25 @@ export default function SettingsPage() {
   const [dailyReminder, setDailyReminder] = useState(true)
   const [autoSave, setAutoSave] = useState(true)
   const { aiSettings, setDashscopeModel, resetAISettings } = useSettingsStore()
+  const backupImporter = useRef<ReturnType<typeof createBackupFileImporter> | null>(null)
+
+  useEffect(() => {
+    const importer = createBackupFileImporter({
+      getOwner: () => {
+        const auth = useAuthStore.getState()
+        return auth.isLoggedIn && auth.user ? `account:${auth.user.id}` : "guest"
+      },
+      subscribeOwner: onChange => useAuthStore.subscribe(onChange),
+      importBackup: importDataBackup,
+      onSuccess: () => alert("数据导入成功！"),
+      onError: message => alert(`导入失败：${message}`),
+    })
+    backupImporter.current = importer
+    return () => {
+      importer.dispose()
+      backupImporter.current = null
+    }
+  }, [])
 
   const resetQuestionStore = useQuestionStore((s) => s.resetFilters)
   const resetInterviewStore = useInterviewStore((s) => s.resetInterview)
@@ -117,54 +139,27 @@ export default function SettingsPage() {
   }
 
   const handleExportData = () => {
-    const data = {
-      questions: useQuestionStore.getState(),
-      interview: useInterviewStore.getState(),
-      jobs: useJobStore.getState(),
-      resume: useResumeStore.getState(),
-      settings: useSettingsStore.getState(),
-      exportDate: new Date().toISOString(),
-    }
-    const jsonString = JSON.stringify(data, (key, value) => {
-      if (value instanceof Set) {
-        return { __type: "Set", value: Array.from(value) }
+    try {
+      const blob = new Blob([serializeDataBackup()], { type: "application/json" })
+      const url = URL.createObjectURL(blob)
+      try {
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `cs-interview-assistant-backup-${new Date().toISOString().split("T")[0]}.json`
+        a.click()
+      } finally {
+        URL.revokeObjectURL(url)
       }
-      return value
-    }, 2)
-    const blob = new Blob([jsonString], { type: "application/json" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `cs-interview-assistant-backup-${new Date().toISOString().split("T")[0]}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+    } catch (error) {
+      alert(`导出失败：${error instanceof Error ? error.message : "无法生成备份文件"}`)
+    }
   }
 
   const handleImportData = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      try {
-        const data = JSON.parse(event.target?.result as string, (key, value) => {
-          if (value && typeof value === "object" && value.__type === "Set") {
-            return new Set(value.value)
-          }
-          return value
-        })
-        if (data.questions) useQuestionStore.setState(data.questions)
-        if (data.interview) useInterviewStore.setState(data.interview)
-        if (data.jobs) useJobStore.setState(data.jobs)
-        if (data.resume) useResumeStore.setState(data.resume)
-        if (data.settings) useSettingsStore.setState(data.settings)
-        alert("数据导入成功！")
-      } catch {
-        alert("导入失败，文件格式不正确")
-      }
-    }
-    reader.readAsText(file)
     e.target.value = ""
+    backupImporter.current?.read(file)
   }
 
   return (

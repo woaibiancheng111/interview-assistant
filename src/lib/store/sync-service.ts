@@ -126,8 +126,8 @@ function convertApiMockInterview(api: ApiMockInterview): LocalMockInterview {
 }
 
 export const syncService = {
-  async syncAnswerRecordsFromApi(): Promise<Record<string, LocalAnswerRecord>> {
-    if (!isLoggedIn()) return {};
+  async syncAnswerRecordsFromApi(): Promise<Record<string, LocalAnswerRecord> | null> {
+    if (!isLoggedIn()) return null;
 
     try {
       const records = await getAnswerRecords();
@@ -138,55 +138,55 @@ export const syncService = {
       return result;
     } catch (error) {
       console.error("Failed to sync answer records:", error);
-      return {};
+      return null;
     }
   },
 
-  async syncFavoritesFromApi(): Promise<Set<string>> {
-    if (!isLoggedIn()) return new Set();
+  async syncFavoritesFromApi(): Promise<Set<string> | null> {
+    if (!isLoggedIn()) return null;
 
     try {
       const favorites = await getFavorites();
       return new Set(favorites.map((f) => f.questionId));
     } catch (error) {
       console.error("Failed to sync favorites:", error);
-      return new Set();
+      return null;
     }
   },
 
-  async syncJobsFromApi(): Promise<LocalJobApplication[]> {
-    if (!isLoggedIn()) return [];
+  async syncJobsFromApi(): Promise<LocalJobApplication[] | null> {
+    if (!isLoggedIn()) return null;
 
     try {
       const jobs = await getJobs();
       return jobs.map(convertApiJobApplication);
     } catch (error) {
       console.error("Failed to sync jobs:", error);
-      return [];
+      return null;
     }
   },
 
-  async syncInterviewsFromApi(): Promise<LocalInterviewRecord[]> {
-    if (!isLoggedIn()) return [];
+  async syncInterviewsFromApi(): Promise<LocalInterviewRecord[] | null> {
+    if (!isLoggedIn()) return null;
 
     try {
       const interviews = await getInterviews();
       return interviews.map(convertApiInterviewRecord);
     } catch (error) {
       console.error("Failed to sync interviews:", error);
-      return [];
+      return null;
     }
   },
 
-  async syncMockInterviewsFromApi(): Promise<LocalMockInterview[]> {
-    if (!isLoggedIn()) return [];
+  async syncMockInterviewsFromApi(): Promise<LocalMockInterview[] | null> {
+    if (!isLoggedIn()) return null;
 
     try {
       const interviews = await getMockInterviews();
       return interviews.map(convertApiMockInterview);
     } catch (error) {
       console.error("Failed to sync mock interviews:", error);
-      return [];
+      return null;
     }
   },
 
