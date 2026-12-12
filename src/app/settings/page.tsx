@@ -55,6 +55,7 @@ import { useInterviewStore } from "@/lib/store/interview-store"
 import { useJobStore } from "@/lib/store/job-store"
 import { useResumeStore } from "@/lib/store/resume-store"
 import { useSettingsStore } from "@/lib/store/settings-store"
+import { serializeDataBackup, importDataBackup, MAX_BACKUP_BYTES } from "@/lib/store/data-backup"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
 function SettingSection({
@@ -117,54 +118,42 @@ export default function SettingsPage() {
   }
 
   const handleExportData = () => {
-    const data = {
-      questions: useQuestionStore.getState(),
-      interview: useInterviewStore.getState(),
-      jobs: useJobStore.getState(),
-      resume: useResumeStore.getState(),
-      settings: useSettingsStore.getState(),
-      exportDate: new Date().toISOString(),
-    }
-    const jsonString = JSON.stringify(data, (key, value) => {
-      if (value instanceof Set) {
-        return { __type: "Set", value: Array.from(value) }
+    try {
+      const blob = new Blob([serializeDataBackup()], { type: "application/json" })
+      const url = URL.createObjectURL(blob)
+      try {
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `cs-interview-assistant-backup-${new Date().toISOString().split("T")[0]}.json`
+        a.click()
+      } finally {
+        URL.revokeObjectURL(url)
       }
-      return value
-    }, 2)
-    const blob = new Blob([jsonString], { type: "application/json" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `cs-interview-assistant-backup-${new Date().toISOString().split("T")[0]}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+    } catch (error) {
+      alert(`导出失败：${error instanceof Error ? error.message : "无法生成备份文件"}`)
+    }
   }
 
   const handleImportData = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    e.target.value = ""
+    if (file.size > MAX_BACKUP_BYTES) {
+      alert("导入失败，备份文件不能超过 10 MiB")
+      return
+    }
 
     const reader = new FileReader()
     reader.onload = (event) => {
       try {
-        const data = JSON.parse(event.target?.result as string, (key, value) => {
-          if (value && typeof value === "object" && value.__type === "Set") {
-            return new Set(value.value)
-          }
-          return value
-        })
-        if (data.questions) useQuestionStore.setState(data.questions)
-        if (data.interview) useInterviewStore.setState(data.interview)
-        if (data.jobs) useJobStore.setState(data.jobs)
-        if (data.resume) useResumeStore.setState(data.resume)
-        if (data.settings) useSettingsStore.setState(data.settings)
+        importDataBackup(event.target?.result as string)
         alert("数据导入成功！")
-      } catch {
-        alert("导入失败，文件格式不正确")
+      } catch (error) {
+        alert(`导入失败：${error instanceof Error ? error.message : "文件格式不正确"}`)
       }
     }
+    reader.onerror = () => alert("导入失败，无法读取文件")
     reader.readAsText(file)
-    e.target.value = ""
   }
 
   return (

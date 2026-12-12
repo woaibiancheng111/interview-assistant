@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   User,
   GraduationCap,
@@ -35,12 +35,11 @@ import { cn } from "@/lib/utils";
 import { useJobStore } from "@/lib/store/job-store";
 import { useResumeStore, type JobMatchResult } from "@/lib/store/resume-store";
 import { useSettingsStore } from "@/lib/store/settings-store";
-import { analyzeKeywordMatch, extractHighlights, optimizeForJD } from "@/lib/api/ai";
+import { runResumeAnalysis } from "@/lib/services/resume-analysis";
 import type {
   KeywordAnalysisResult,
   HighlightExtraction,
   ResumeOptimizationResult,
-  ResumeSnapshot,
 } from "@/lib/services/ai-service";
 
 import { Button } from "@/components/ui/button";
@@ -1336,51 +1335,20 @@ function BasicResumeScorePanel() {
 function AIResumeOptimizerPanel() {
   const { aiSettings } = useSettingsStore();
   const resumeState = useResumeStore();
-  const { aiAnalysis, setIsAnalyzing, setAnalysisError, setKeywordAnalysis, setHighlights, setOptimizationResult, clearAIAnalysis } = resumeState;
+  const { aiAnalysis, clearAIAnalysis } = resumeState;
   const [activeTab, setActiveTab] = useState<string>("input");
-
+  const active = useRef(true);
   const hasJD = aiAnalysis.jdText.trim().length > 0;
 
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
   const handleAnalyze = useCallback(async () => {
-    setIsAnalyzing(true);
-    setAnalysisError(null);
-    const resumeSnapshot: ResumeSnapshot = {
-      personalInfo: resumeState.personalInfo,
-      educationList: resumeState.educationList,
-      workExperienceList: resumeState.workExperienceList,
-      projectExperienceList: resumeState.projectExperienceList,
-      skillCategories: resumeState.skillCategories,
-    };
-    try {
-      if (hasJD) {
-        const keywordResult = await analyzeKeywordMatch(
-          aiSettings.dashscopeModel,
-          aiAnalysis.jdText,
-          resumeSnapshot
-        );
-        setKeywordAnalysis(keywordResult);
-      }
-      const highlights = await extractHighlights(
-        aiSettings.dashscopeModel,
-        resumeSnapshot
-      );
-      setHighlights(highlights);
-      if (hasJD) {
-        const optResult = await optimizeForJD(
-          aiSettings.dashscopeModel,
-          aiAnalysis.jdText,
-          resumeSnapshot
-        );
-        setOptimizationResult(optResult);
-      }
-      if (hasJD) setActiveTab("keywords");
-      else setActiveTab("highlights");
-    } catch (error) {
-      setAnalysisError(error instanceof Error ? error.message : "分析失败，请重试");
-    } finally {
-      setIsAnalyzing(false);
-    }
-  }, [hasJD, aiSettings.dashscopeModel, aiAnalysis.jdText, resumeState, setIsAnalyzing, setAnalysisError, setKeywordAnalysis, setHighlights, setOptimizationResult]);
+    const tab = await runResumeAnalysis(aiSettings.dashscopeModel, () => active.current);
+    if (tab && active.current) setActiveTab(tab);
+  }, [aiSettings.dashscopeModel]);
 
   const hasResults = aiAnalysis.keywordAnalysis || aiAnalysis.highlights || aiAnalysis.optimizationResult;
 
