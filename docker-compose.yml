@@ -29,7 +29,6 @@ services:
 
   db:
     image: mysql:8.4
-    command: --default-authentication-plugin=mysql_native_password
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-interview_assistant}
       MYSQL_USER: ${MYSQL_USER:-app}

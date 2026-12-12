@@ -4,6 +4,7 @@ WORKDIR /app
 ARG DATABASE_URL=mysql://root:root@localhost:3306/interview_assistant
 ENV DATABASE_URL=$DATABASE_URL
 COPY package.json package-lock.json ./
+COPY prisma ./prisma
 RUN npm ci
 
 FROM node:20-slim AS builder
@@ -33,4 +34,4 @@ COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/prisma ./prisma
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma migrate deploy; node server.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node server.js"]
