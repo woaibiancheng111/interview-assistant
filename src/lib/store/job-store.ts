@@ -175,7 +175,15 @@ export const useJobStore = create<JobState>()(
 
       // 统计
       getStatistics: () => {
-        const { jobList } = get();
+        const { jobList, interviewRecords } = get();
+        const interviewedIds = new Set(
+          interviewRecords
+            .filter((record) => record.result !== "cancelled" && record.jobId)
+            .map((record) => record.jobId)
+        );
+        const reachedInterview = jobList.filter(
+          (job) => job.status === "interviewing" || job.status === "offered" || interviewedIds.has(job.id)
+        ).length;
         const totalApplied = jobList.length;
         const totalInterviewing = jobList.filter(
           (j) => j.status === "interviewing"
@@ -198,11 +206,7 @@ export const useJobStore = create<JobState>()(
               : 0,
           interviewRate:
             totalApplied > 0
-              ? Math.round(
-                  ((totalInterviewing + totalOffered + totalRejected) /
-                    totalApplied) *
-                    100
-                )
+              ? Math.round((reachedInterview / totalApplied) * 100)
               : 0,
         };
       },

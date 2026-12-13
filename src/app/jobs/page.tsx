@@ -609,7 +609,7 @@ function StatisticsDashboard() {
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between text-xs">
-                <span>面试转化率</span>
+                <span title="进入面试、获得录用或有未取消面试记录的岗位数 ÷ 总投递数，同一岗位只计算一次">面试转化率</span>
                 <span className="font-medium">{stats.interviewRate}%</span>
               </div>
               <Progress value={stats.interviewRate} className="h-2" />
